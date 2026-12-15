@@ -1,0 +1,89 @@
+# ここらへん地図
+
+同期 4〜8 人で遊ぶパーティゲーム。TV にホスト画面を映し、各自のスマホをコントローラーにする。
+「腰はどこ？」「どこからが緑？」のようなお題に全員がタップで答え、みんなの「ここらへん」がそろえば成功。
+
+サーバーは要らない。このフォルダの中身（静的ファイルだけ）を置けば動く。
+
+## 当日の遊び方
+
+1. **全員が同じ Wi-Fi につなぐ**（これがいちばん安定する。TV につなぐ PC も同じ Wi-Fi に）
+2. PC のブラウザ（Chrome か Edge）で公開した URL を開き、「部屋を作る」を押す。F11 で全画面にする
+3. TV に出た QR コードを各自の iPhone のカメラで読み取り、名前を入れて「参加する」
+4. 全員そろったら TV の「はじめる」（またはスペースキー）
+5. 公開のあとは「次へ」（またはスペースキー）で次の問題へ
+
+- 1 ゲーム 10 問。7 問以上成功でチームの勝ち
+- スマホの画面が消えたり通信が切れたりしても、開き直せば同じ人として自動で戻る
+- TV の画面を読み込み直しても、同じ部屋・同じ問題から続く
+- 音は、TV 側で一度クリックかキーを押すと鳴るようになる
+- 社内ネタのお題は、ロビーの「お題の追加と設定」に 1 行 1 問で書く
+  例：`部長の機嫌がいいのは何時ごろ？|9:00|18:00`
+- 問題の数、制限時間、許容範囲（横棒は中心から ±10%、人体図は高さの 8% が初期値）も同じ画面で変えられる
+
+### うまくつながらないとき
+
+- スマホに「部屋が見つかりません」と出る：TV の 4 文字のコードと合っているか確かめる
+- 「つなぎ直しています」が消えない：スマホと PC が同じ Wi-Fi か確かめる。会社やホテルの Wi-Fi は端末どうしの通信を止めていることがある。その場合は誰かのスマホのテザリングに全員でつなぐ
+- それでもだめなら、TV 側のページを読み込み直す（部屋コードも進み具合もそのまま残る）
+
+## GitHub Pages に公開する手順
+
+GitHub Pages は https で配られるので、iPhone の Safari でもそのまま動く。無料のアカウントでは、公開するリポジトリは Public にする必要がある。
+
+### ブラウザだけでやる場合
+
+1. GitHub で新しいリポジトリを作る（例：`kokorahen`、Public）
+2. 「uploading an existing file」から、この `kokorahen` フォルダの**中身**（`index.html`、`css`、`js`、`vendor`、`README.md`）をドラッグして入れ、Commit する
+3. リポジトリの Settings → Pages を開き、Source を「Deploy from a branch」、Branch を `main` の `/ (root)` にして Save
+4. 1〜2 分待つと `https://<ユーザー名>.github.io/kokorahen/` で開ける。この URL を PC で開く
+
+### コマンドでやる場合（GitHub CLI を使う）
+
+```powershell
+cd D:\ゲーム作成_Claude\kokorahen
+git init -b main
+git add index.html css js vendor README.md
+git commit -m "ここらへん地図"
+gh repo create kokorahen --public --source . --push
+gh api -X POST repos/{owner}/kokorahen/pages -f "source[branch]=main" -f "source[path]=/"
+```
+
+Netlify に置くなら、[Netlify Drop](https://app.netlify.com/drop) にこのフォルダをドラッグするだけでよい。
+
+## 仕組み
+
+- 通信は [PeerJS](https://peerjs.com/)（WebRTC）。最初の橋渡しだけ PeerJS の無料公開サーバーを使い、そのあとは TV とスマホが直接やり取りする
+- TV 側が `kokora-XXXX`（XXXX が部屋コード）という ID で待ち受け、スマホがそこへつなぐ。PeerJS の ID には日本語が使えないので、ID は半角にしている
+- ゲームの状態は TV 側がすべて持つ。変化があるたびに、状態をまるごとスマホ全員へ送る
+- スマホはプレイヤー ID と名前を localStorage に保存し、切れたら同じ ID で入り直す
+- 左右どちらにもある場所（二の腕・脇腹・こめかみ・すね・肩）は、左右を重ねてから中心と距離を計算する。右腕と左腕に分かれても失敗にならない
+- タップしなかった人は、その問題の判定から外す
+
+| ファイル | 役割 |
+| --- | --- |
+| `index.html` | 入口。URL を見て最初の画面・TV・スマホを切り替える |
+| `js/common.js` | お題の一覧、お題の絵、共通の道具 |
+| `js/host.js` | TV 側（進行・集計・公開の演出） |
+| `js/phone.js` | スマホ側（参加・投票・タップ・再接続） |
+| `js/sfx.js` | 効果音（Web Audio で合成） |
+| `vendor/` | PeerJS 1.5.5 と QR コード生成（qrcode-generator 1.5.2）。どちらも MIT ライセンス |
+
+## テスト
+
+遊ぶだけなら不要。Node.js が要る。
+
+```powershell
+npx peer --port 9000
+```
+
+別の窓で：
+
+```powershell
+npm install --no-save playwright-core
+node test/playtest.cjs
+```
+
+TV 1 枚とスマホ 4 枚（iPhone 13 の画面サイズ）を開き、ロビー → 3 問 → 表彰まで自動で遊ぶ。途中でスマホ 1 枚と TV を読み込み直し、同じプレイヤーとして戻れることも確かめる。スクリーンショットは `test/shots/` に出る。ブラウザは PC に入っている Edge を使う（Chrome にするなら環境変数 `CHANNEL=chrome`）。`PEER=public` を付けると、本番と同じ PeerJS の公開サーバーで試す。
+
+手で試すときは、URL に `?peerhost=localhost&peerport=9000` を付けるとローカルの PeerJS サーバーにつなぐ。`&n=3&pt=6&tt=6&et=3` で問題の数と各制限時間（予想・タップ・弁明）を短くできる。
