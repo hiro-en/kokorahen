@@ -8,6 +8,8 @@ const { chromium, devices } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'shots');
 const PORT = Number(process.env.PORT || 8765);
+// BASE に公開 URL を入れると、公開済みのページで試す
+const BASE = process.env.BASE || `http://localhost:${PORT}/`;
 // PEER=public を付けると、本番と同じ PeerJS の公開サーバーで試す
 const Q = (process.env.PEER === 'public' ? '' : 'peerhost=localhost&peerport=9000&') + 'n=3&pt=6&tt=6&et=3';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -47,7 +49,7 @@ function check(cond, msg) {
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const tv = await tvCtx.newPage();
   watch(tv, 'tv');
-  await tv.goto(`http://localhost:${PORT}/?${Q}`);
+  await tv.goto(`${BASE}?${Q}`);
   await shot(tv, '00-home');
   await tv.click('#mk');
   await tv.waitForSelector('.code');
@@ -61,7 +63,7 @@ function check(cond, msg) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     const page = await ctx.newPage();
     watch(page, 'phone' + i);
-    await page.goto(`http://localhost:${PORT}/?r=${code}&${Q}`);
+    await page.goto(`${BASE}?r=${code}&${Q}`);
     if (i === 0) await shot(page, '01-phone-join');
     await page.fill('#jname', NAMES[i]);
     await page.tap('#jf button');
