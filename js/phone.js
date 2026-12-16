@@ -204,10 +204,10 @@
             const far = R.far.map((id) => (st.players.find((p) => p.id === id) || {}).name).filter(Boolean);
             pv.innerHTML =
               '<div class="res-team ' + (R.success ? 'ok' : 'ng') + '">' + (R.success ? '成功' : '失敗') + '</div>' +
-              '<div class="res-row"><span>あなたの位置</span><b class="' + (d == null ? '' : d <= 1 ? 'ok' : 'ng') + '">' + (d == null ? '置かなかった' : d <= 1 ? '範囲内' : '範囲外') + '</b></div>' +
+              (R.truth ? '<div class="res-row"><span>' + (R.truth.who ? '本人の答え' : '正解') + '</span><b>' + esc(R.truth.label || '') + '</b></div>' : '') +
+              '<div class="res-row"><span>あなたの位置</span><b class="' + (d == null ? '' : d <= 1 ? 'ok' : 'ng') + '">' + (R.truth && R.truth.who === pid ? 'あなたが正解' : d == null ? '置かなかった' : d <= 1 ? '範囲内' : '範囲外') + '</b></div>' +
               '<div class="res-row"><span>あなたの予想</span><b class="' + (R.hits.includes(pid) ? 'ok' : '') + '">' + (R.hits.includes(pid) ? '当たり +1' : R.votes[pid] ? 'はずれ' : '予想なし') + '</b></div>' +
-              (far.length ? '<p class="res-far">いちばん遠かったのは <b>' + far.map(esc).join('、') + '</b></p>' : '') +
-              (R.far.includes(pid) ? '<p class="res-you">弁明をどうぞ</p>' : '');
+              (far.length ? '<p class="res-far">いちばん外れは <b>' + far.map(esc).join('、') + '</b></p>' : '');
           }
         } else if (st.phase === 'final') {
           const F = st.final;
@@ -222,7 +222,7 @@
       update();
     }
     function qHead() {
-      return '<div class="pq"><small>第 ' + (st.qIndex + 1) + ' 問 / ' + st.total + '</small><b>' + esc(st.q.title) + '</b></div><div class="ptimer"><i id="pbar"></i></div>';
+      return '<div class="pq"><small>第 ' + (st.qIndex + 1) + ' 問 / ' + st.total + (st.q.cat ? '　' + esc(K.catName(st.q.cat)) : '') + '</small><b>' + esc(st.q.title) + '</b></div><div class="ptimer"><i id="pbar"></i></div>';
     }
     function update() {
       if (!st) return;
@@ -249,7 +249,7 @@
         $('#hint').innerHTML = (val ? '<b>' + esc(val) + '</b> ' : '') + '時間内なら置き直せる';
       } else {
         fig.layer.innerHTML = '';
-        $('#hint').textContent = q.type === 'body' ? '「ここ」と思う場所をタップ' : '「ここ」と思う位置をタップ';
+        $('#hint').textContent = q.subject === pid ? 'あなたが主役。正直な答えをタップ' : q.type === 'body' ? '「ここ」と思う場所をタップ' : '「ここ」と思う位置をタップ';
       }
     }
     function bindPad(pad) {

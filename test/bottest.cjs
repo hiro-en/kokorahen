@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'shots');
 const PORT = Number(process.env.PORT || 8766);
 const BASE = process.env.BASE || `http://localhost:${PORT}/`;
-const Q = (process.env.PEER === 'public' ? '' : 'peerhost=localhost&peerport=9000&') + 'n=3&pt=6&tt=6&et=3';
+const Q = (process.env.PEER === 'public' ? '' : 'peerhost=localhost&peerport=9000&') + `n=${process.env.N || 3}&pt=5&tt=5`;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 function check(cond, msg) {
@@ -50,7 +50,7 @@ function check(cond, msg) {
   check((await tv.textContent('#pcount')).trim() === '4', '足し直せた');
 
   await tv.click('#start');
-  for (let n = 1; n <= 3; n++) {
+  for (let n = 1; n <= Number(process.env.N || 3); n++) {
     await tv.waitForSelector('.phase-predict', { timeout: 20000 });
     if (n === 2) {
       // 途中で TV を読み込み直しても、ボットは残って動き続ける
@@ -60,11 +60,11 @@ function check(cond, msg) {
     await tv.waitForSelector('.phase-reveal', { timeout: 30000 });
     await tv.waitForSelector('.ov.done', { timeout: 30000 });
     const s = await hostState();
-    log('第' + n + '問', s.q.type, s.q.title, s.result.success ? '成功' : '失敗');
+    log('第' + n + '問', s.q.cat, s.q.type, s.q.title, s.result.success ? '成功' : '失敗');
     check(Object.keys(s.result.votes).length === 4, '第' + n + '問：ボット 4 体が予想した');
     check(Object.keys(s.result.taps).length === 4, '第' + n + '問：ボット 4 体がタップした');
     await tv.waitForTimeout(600);
-    await shot('21-tv-bots-reveal-' + n);
+    await shot('21-tv-bots-reveal-' + n + '-' + (s.q.cat || ''));
     await tv.keyboard.press('Space');
   }
   await tv.waitForSelector('.final .award', { timeout: 10000 });
