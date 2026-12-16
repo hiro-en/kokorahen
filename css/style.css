@@ -122,7 +122,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .lobby-actions { display: flex; gap: 24px; margin-top: 30px; }
 .lobby-actions .btn { font-size: 26px; min-height: 92px; }
 .lobby-actions #start { flex: 1; font-size: 48px; }
-.keyhint { margin-top: 18px; font-size: 24px; font-weight: 500; opacity: 0.85; }
+.keyhint { margin-top: 18px; font-size: 24px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.keyhint #starthint { opacity: 0.85; }
+.botbtn { font-size: 22px; font-weight: 700; min-height: 52px; padding: 8px 18px; border: 2px solid rgba(255, 255, 255, 0.6); color: #fff; display: flex; align-items: center; gap: 12px; }
+.botbtn small { font-size: 18px; font-weight: 500; opacity: 0.7; }
+.botbtn:hover { background: #fff; color: var(--ink); }
+.botbtn:disabled { opacity: 0.3; pointer-events: none; }
+.slots li.bot::after { content: 'ボット'; font-size: 20px; font-weight: 700; padding: 3px 10px; border: 2px solid rgba(255, 255, 255, 0.55); opacity: 0.75; }
 .opts { position: absolute; inset: 0; background: rgba(7, 10, 36, 0.82); display: flex; align-items: center; justify-content: center; z-index: 20; }
 .opts-in { width: 1240px; background: var(--paper); color: var(--ink); border: 6px solid var(--ink); box-shadow: 14px 14px 0 var(--yellow); padding: 44px 52px; }
 .opts h3 { font-family: var(--display); font-weight: 400; font-size: 36px; margin-bottom: 8px; }

@@ -59,19 +59,20 @@
   };
 
   // ---- お題 ----
-  const body = (word, mirror) => ({ type: 'body', title: '「' + word + '」はどこ？', mirror: !!mirror });
+  // hint はボットが置くときの目安（0〜1 の座標。左右にある場所は左側）
+  const body = (word, mirror, hx, hy) => ({ type: 'body', title: '「' + word + '」はどこ？', mirror: !!mirror, hint: [hx, hy] });
   const line = (title, kind, min, max, ticks, unit) => ({ type: 'line', title, scale: { kind, min, max, ticks, unit: unit || '' } });
   const grad = (word, from, to, c1, c2) => ({ type: 'line', title: 'どこからが「' + word + '」？', left: from, right: to, gradient: [c1, c2] });
 
   K.QUESTIONS = [
-    body('腰'),
-    body('みぞおち'),
-    body('二の腕', true),
-    body('脇腹', true),
-    body('こめかみ', true),
-    body('すね', true),
-    body('肩', true),
-    body('へそ下（丹田）'),
+    body('腰', false, 0.5, 0.5),
+    body('みぞおち', false, 0.5, 0.31),
+    body('二の腕', true, 0.28, 0.3),
+    body('脇腹', true, 0.36, 0.4),
+    body('こめかみ', true, 0.42, 0.07),
+    body('すね', true, 0.41, 0.82),
+    body('肩', true, 0.33, 0.2),
+    body('へそ下（丹田）', false, 0.5, 0.47),
     line('飲み会で「そろそろ帰ろうかな」と思う時刻は？', 'time', 19, 25, [19, 20, 21, 22, 23, 24, 25]),
     line('「駅近」と言えるのは徒歩何分まで？', 'num', 0, 20, [0, 5, 10, 15, 20], '分'),
     line('「高い店」と感じるのは 1 人いくらから？', 'yen', 2000, 15000, [2000, 5000, 10000, 15000]),

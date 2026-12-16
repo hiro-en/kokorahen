@@ -24,7 +24,7 @@
       const v = Number(K.params.get(k));
       if (K.params.get(k) && v > 0) S.settings[f] = v;
     });
-    S.players.forEach((p) => (p.connected = false));
+    S.players.forEach((p) => (p.connected = !!p.bot));
 
     const conns = {};
     const seen = {};
@@ -82,6 +82,7 @@
       const now = Date.now();
       let dirty = false;
       S.players.forEach((p) => {
+        if (p.bot) return;
         const c = conns[p.id];
         if (c && c.open) {
           try { c.send({ t: 'ping' }); } catch (e) {}
@@ -151,6 +152,48 @@
       p.connected = true;
       seen[pid] = Date.now();
       changed();
+    }
+
+    // ---------- ボット（1 人で試すとき用。TV の中だけで動き、通信はしない） ----------
+    function addBot() {
+      if (S.phase !== 'lobby' || S.players.length >= MAX_PLAYERS) return;
+      // 頭文字で見分けられるように A〜H を付ける
+      const nm = 'ABCDEFGH'.split('').map((c) => c + 'ボット').find((n) => !S.players.some((p) => p.name === n));
+      const used = S.players.map((x) => x.color);
+      const color = K.COLORS.find((col) => !used.includes(col)) || K.COLORS[0];
+      S.players.push({ id: 'bot-' + Math.random().toString(36).slice(2, 10), name: cleanName(nm, null), color, score: 0, far: 0, dsum: 0, dn: 0, connected: true, bot: true });
+      K.sfx.join();
+      changed();
+    }
+    // だいたい -1〜1 に収まる、真ん中に寄った乱数
+    const noise = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    function botSpot() {
+      const q = S.q;
+      const wild = Math.random() < 0.18 ? 3 : 1; // ときどき大きくズレる
+      if (q.type === 'body') {
+        const h = q.hint || [0.5, 0.4];
+        let x = h[0] + noise() * 0.16 * wild;
+        if (q.mirror && Math.random() < 0.5) x = 1 - x;
+        return { x, y: h[1] + noise() * 0.11 * wild };
+      }
+      // 横棒は、その問題ごとに「みんながだいたいこのへん」を決めて、そのまわりに置く
+      if (!S.botAim || S.botAim.q !== S.qIndex) S.botAim = { q: S.qIndex, x: 0.25 + Math.random() * 0.5 };
+      return { x: S.botAim.x + noise() * 0.2 * wild, y: 0.5 };
+    }
+    let botPlan = {};
+    let botKey = '';
+    function botTick(now) {
+      const key = S.qIndex + S.phase;
+      if (key !== botKey) { botKey = key; botPlan = {}; }
+      S.players.forEach((p) => {
+        if (!p.bot) return;
+        const done = S.phase === 'predict' ? S.votes[p.id] : S.taps[p.id];
+        if (done) return;
+        if (!botPlan[p.id]) botPlan[p.id] = Math.min(now + 1200 + Math.random() * 3500, Math.max(now + 300, deadline - 800));
+        if (now < botPlan[p.id]) return;
+        if (S.phase === 'predict') onVote(p.id, S.players[Math.floor(Math.random() * S.players.length)].id);
+        else { const s = botSpot(); onTap(p.id, s.x, s.y); }
+      });
     }
 
     function pub(p) {
@@ -375,7 +418,7 @@
           '<ol class="slots" id="slots"></ol>' +
           '<div class="lobby-actions"><button class="btn btn-yellow" id="start">はじめる</button>' +
           '<button class="btn btn-line" id="optbtn">お題の追加と設定</button></div>' +
-          '<p class="keyhint" id="starthint"></p></div>' +
+          '<p class="keyhint"><span id="starthint"></span><button class="botbtn" id="addbot">ボットを足す<small>1 人で試すとき用</small></button></p></div>' +
           '<div class="opts" id="opts" hidden><div class="opts-in">' +
           '<h3>自分たちのお題</h3><p>1 行に 1 問。「お題|左端のラベル|右端のラベル」の形で書く。書いたお題は必ず出る。</p>' +
           '<textarea id="custom" spellcheck="false" placeholder="部長の機嫌がいいのは何時ごろ？|9:00|18:00&#10;うちの会社の「急ぎ」は何日以内？|当日|1 か月"></textarea>' +
@@ -385,6 +428,7 @@
           '</div><button class="btn btn-yellow" id="optclose">保存して閉じる</button></div></div>';
         $('#custom').value = S.custom || '';
         $('#start').onclick = next;
+        $('#addbot').onclick = addBot;
         $('#optbtn').onclick = () => ($('#opts').hidden = false);
         $('#optclose').onclick = () => {
           S.custom = $('#custom').value;
@@ -459,7 +503,7 @@
         for (let i = 0; i < MAX_PLAYERS; i++) {
           const p = S.players[i];
           h += p
-            ? '<li class="on' + (p.connected ? '' : ' off') + '" style="--c:' + p.color + '" data-id="' + esc(p.id) + '"><i></i><b>' + esc(p.name) + '</b><button title="この人を外す">外す</button></li>'
+            ? '<li class="on' + (p.connected ? '' : ' off') + (p.bot ? ' bot' : '') + '" style="--c:' + p.color + '" data-id="' + esc(p.id) + '"><i></i><b>' + esc(p.name) + '</b><button title="この人を外す">外す</button></li>'
             : '<li><i></i><b>—</b></li>';
         }
         slots.innerHTML = h;
@@ -475,6 +519,7 @@
         });
         $('#pcount').textContent = S.players.length;
         $('#start').disabled = S.players.length < 2;
+        $('#addbot').disabled = S.players.length >= MAX_PLAYERS;
         $('#starthint').textContent = S.players.length < 2 ? '2 人以上そろうと始められる' : 'スペースキーでも始められる';
         return;
       }
@@ -624,6 +669,7 @@
     setInterval(() => {
       const now = Date.now();
       if (S.phase === 'predict' || S.phase === 'tap') {
+        botTick(now);
         const remain = deadline - now;
         const sec = Math.max(0, Math.ceil(remain / 1000));
         const num = $('#tnum');
