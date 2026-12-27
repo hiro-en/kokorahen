@@ -36,7 +36,7 @@
   // 画面を移るときに持ち回る URL パラメータ
   K.carry = function () {
     const out = [];
-    ['peerhost', 'peerport', 'peerpath', 'peersecure', 'n', 'pt', 'tt', 'cats'].forEach((k) => {
+    ['peerhost', 'peerport', 'peerpath', 'peersecure', 'n', 'pt', 'tt', 'ct', 'cats'].forEach((k) => {
       if (K.params.get(k)) out.push(k + '=' + encodeURIComponent(K.params.get(k)));
     });
     return out.length ? '&' + out.join('&') : '';

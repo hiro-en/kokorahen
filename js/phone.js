@@ -204,6 +204,24 @@
         pv.className = 'v-' + st.phase;
         if (st.phase === 'lobby') {
           pv.innerHTML = '<p class="big">参加しました</p><p class="sub">TV を見て、始まるのを待つ</p><ul class="ph-list" id="plist"></ul>';
+        } else if (st.phase === 'collect') {
+          const s0 = st.me.sent || {};
+          pv.innerHTML =
+            '<div class="pq"><small>ゲームの前に</small><b>みんなに聞きたいお題を書く</b></div><div class="ptimer"><i id="pbar"></i></div>' +
+            '<form id="cf" class="cform" autocomplete="off"><label>お題（40 文字まで）<textarea id="ctitle" maxlength="40" rows="2" placeholder="例：このメンバーで無人島。何日もつ？"></textarea></label>' +
+            '<div class="c2"><label>左のはし<input id="cleft" maxlength="12" placeholder="少ない"></label><label>右のはし<input id="cright" maxlength="12" placeholder="多い"></label></div>' +
+            '<button class="btn btn-yellow" type="submit">送る</button></form><p class="hint" id="hint"></p>';
+          $('#ctitle').value = s0.title || '';
+          $('#cleft').value = s0.left || '';
+          $('#cright').value = s0.right || '';
+          $('#cf').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const t = $('#ctitle').value.trim();
+            if (!t) return flash($('#ctitle'));
+            send({ t: 'submit', title: t, left: $('#cleft').value, right: $('#cright').value });
+            document.activeElement && document.activeElement.blur();
+            $('#hint').textContent = '送りました';
+          });
         } else if (st.phase === 'predict') {
           pv.innerHTML = qHead() + '<p class="ask">いちばんズレそうな人は？</p><div class="votes" id="votes"></div><p class="hint" id="hint"></p>';
           $('#votes').addEventListener('click', (e) => {
@@ -246,13 +264,16 @@
       update();
     }
     function qHead() {
-      return '<div class="pq"><small>第 ' + (st.qIndex + 1) + ' 問 / ' + st.total + (st.q.cat ? '　' + esc(K.catName(st.q.cat)) : '') + '</small><b>' + esc(st.q.title) + '</b></div><div class="ptimer"><i id="pbar"></i></div>';
+      return '<div class="pq"><small>第 ' + (st.qIndex + 1) + ' 問 / ' + st.total + (st.q.by ? '　' + esc(st.q.by) + 'さんのお題' : st.q.cat ? '　' + esc(K.catName(st.q.cat)) : '') + '</small><b>' + esc(st.q.title) + '</b></div><div class="ptimer"><i id="pbar"></i></div>';
     }
     function update() {
       if (!st) return;
       if (st.phase === 'lobby') {
         const l = $('#plist');
         if (l) l.innerHTML = st.players.map((p) => '<li><i style="background:' + p.color + '"></i>' + esc(p.name) + '</li>').join('');
+      } else if (st.phase === 'collect') {
+        const h = $('#hint');
+        if (h) h.textContent = st.me.sent ? '送りました。時間内なら書き直して送り直せる' : '書かなくてもいい。時間が来たら始まる';
       } else if (st.phase === 'predict') {
         const v = $('#votes');
         if (!v) return;

@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT || 8765);
 // BASE に公開 URL を入れると、公開済みのページで試す
 const BASE = process.env.BASE || `http://localhost:${PORT}/`;
 // PEER=public を付けると、本番と同じ PeerJS の公開サーバーで試す
-const Q = (process.env.PEER === 'public' ? '' : 'peerhost=localhost&peerport=9000&') + 'n=3&pt=6&tt=6&cats=border,spectrum,seat';
+const Q = (process.env.PEER === 'public' ? '' : 'peerhost=localhost&peerport=9000&') + 'n=3&pt=6&tt=6&ct=30&cats=border,spectrum,seat';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const NAMES = ['たろう', 'はなこ', 'けんじ', 'みさき'];
 
@@ -131,6 +131,21 @@ function check(cond, msg) {
   }
 
   await tv.keyboard.press('Space'); // はじめる
+  // お題の募集：1 人だけ書いて、しめきる
+  await tv.waitForSelector('.collect');
+  await phones[2].waitForSelector('#ctitle');
+  await phones[2].fill('#ctitle', 'このメンバーで無人島。何日もつ？');
+  await phones[2].fill('#cleft', '1 日');
+  await phones[2].fill('#cright', '1 年');
+  await shot(phones[2], '18-phone-collect');
+  await phones[2].click('#cf button[type=submit]');
+  await tv.waitForFunction(() => document.querySelectorAll('#plist em.done').length === 1, null, { timeout: 10000 });
+  await shot(tv, '19-tv-collect');
+  check(true, 'スマホで書いたお題が TV に届いた');
+  await tv.keyboard.press('Space'); // しめきって始める
+  await tv.waitForSelector('.phase-predict');
+  const deck = await tv.evaluate(() => JSON.parse(localStorage.getItem('kokora.host')).S.deck);
+  check(deck.some((q) => q.title === 'このメンバーで無人島。何日もつ？' && q.left === '1 日' && q.by), '集めたお題が出題に入った');
   await playQuestion(1);
   await tv.keyboard.press('Space');
   await playQuestion(2, { reload: true });

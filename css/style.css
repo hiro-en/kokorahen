@@ -404,3 +404,21 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .ph-rename input.bad { background: #ffd2cd; }
 .rn-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
 .rn-btns .btn { min-height: 60px; font-size: 20px; white-space: nowrap; padding: 0 8px; }
+
+/* ---------- お題の募集 ---------- */
+.col-left { position: absolute; left: 90px; top: 110px; width: 1080px; }
+.col-title { font-family: var(--display); font-weight: 400; font-size: 150px; line-height: 1.15; color: var(--yellow); text-shadow: 9px 9px 0 var(--ink); }
+.col-lead { font-size: 44px; font-weight: 700; line-height: 1.5; margin-top: 26px; }
+.col-ex { margin-top: 48px; background: var(--ink); border-left: 16px solid var(--yellow); padding: 26px 34px 30px; display: grid; gap: 14px; font-size: 36px; font-weight: 900; }
+.col-ex b { font-family: var(--display); font-weight: 400; font-size: 30px; color: var(--yellow); }
+.col-ex small { font-size: 26px; font-weight: 500; opacity: 0.8; margin-left: 24px; }
+.col-right { position: absolute; right: 90px; top: 110px; width: 560px; display: flex; flex-direction: column; gap: 26px; }
+.collect .backbtn { left: 90px; }
+.cform { display: flex; flex-direction: column; gap: 12px; }
+.cform label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.cform textarea, .cform input { font-family: inherit; font-size: 20px; font-weight: 900; padding: 10px 12px; border: 4px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); width: 100%; }
+.cform textarea { height: 84px; resize: none; line-height: 1.35; }
+.cform input { height: 54px; }
+.cform .bad { background: #ffd2cd; }
+.cform .c2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cform .btn { min-height: 64px; font-size: 24px; }

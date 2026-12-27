@@ -6,7 +6,7 @@
 
   const STAGE = { w: 1380, h: 860 };
   const RECT = { body: { x: 320, y: 50, w: 740, h: 740 }, line: { x: 140, y: 370, w: 1100, h: 120 } };
-  const DEF = { n: 10, tolLine: 10, tolBody: 12, tPredict: 12, tTap: 12 };
+  const DEF = { n: 10, tolLine: 10, tolBody: 12, tPredict: 12, tTap: 12, tCollect: 60 };
   const MAX_PLAYERS = 8;
   const LS = 'kokora.host';
 
@@ -19,6 +19,10 @@
     if (!S) {
       S = { code, phase: 'lobby', players: [], qIndex: -1, deck: [], q: null, votes: {}, taps: {}, result: null, revealDone: false, history: [], settings: Object.assign({}, DEF), custom: '' };
     }
+    S.settings = Object.assign({}, DEF, S.settings);
+    S.submits = S.submits || {};
+    // お題の募集の秒数（?ct=0 で募集しない）
+    if (K.params.get('ct') != null && Number(K.params.get('ct')) >= 0) S.settings.tCollect = Number(K.params.get('ct'));
     // テスト用に URL からも変えられる（?n=3&pt=4&tt=4&et=3）
     [['n', 'n'], ['pt', 'tPredict'], ['tt', 'tTap']].forEach(([k, f]) => {
       const v = Number(K.params.get(k));
@@ -117,6 +121,7 @@
         if (m.t === 'vote') onVote(pid, m.target);
         else if (m.t === 'tap') onTap(pid, m.x, m.y);
         else if (m.t === 'rename') onRename(pid, m.name);
+        else if (m.t === 'submit') onSubmit(pid, m);
       });
       c.on('close', () => {
         if (pid && conns[pid] === c) {
@@ -234,7 +239,7 @@
         dur: phaseDur,
         voted,
         tapped,
-        me: { id: p.id, vote: S.votes[p.id] || null, tap: S.taps[p.id] || null },
+        me: { id: p.id, vote: S.votes[p.id] || null, tap: S.taps[p.id] || null, sent: S.submits[p.id] || null },
         revealDone: S.revealDone,
         result: S.phase === 'reveal' && S.revealDone ? S.result : null,
         final: S.phase === 'final' ? finalData() : null,
@@ -265,7 +270,9 @@
     }
     function buildDeck() {
       const n = K.clamp(Math.round(S.settings.n) || 10, 1, 30);
-      const pick = K.shuffle(K.parseCustom(S.custom)).slice(0, n);
+      // スマホから集めたお題は必ず出す
+      const sent = Object.keys(S.submits).filter((id) => player(id)).map((id) => Object.assign({ type: 'line', custom: true, cat: 'custom', by: player(id).name }, S.submits[id]));
+      const pick = K.shuffle(sent).concat(K.shuffle(K.parseCustom(S.custom))).slice(0, n);
       // 選ばれた分類から 1 問ずつ順番に取って、かたよらないようにする
       let keys = K.shuffle(K.CATS.map((c) => c.key).filter(catOn));
       if (!keys.length) keys = K.CATS.map((c) => c.key);
@@ -290,12 +297,37 @@
     }
     function startGame() {
       if (S.players.length < 2) return;
-      S.deck = buildDeck();
+      S.deck = [];
       S.qIndex = -1;
       S.history = [];
       S.subjects = [];
+      S.submits = {};
       S.players.forEach((p) => { p.score = 0; p.far = 0; p.voted = 0; p.dsum = 0; p.dn = 0; });
+      // はじめに、スマホからお題を募集する（ボットだけのときは飛ばす）
+      if (S.settings.tCollect > 0 && S.players.some((p) => !p.bot)) {
+        S.phase = 'collect';
+        S.q = null;
+        setDeadline(S.settings.tCollect);
+        K.sfx.phase();
+        renderPhase();
+        changed();
+      } else beginGame();
+    }
+    function beginGame() {
+      S.deck = buildDeck();
+      S.qIndex = -1;
       nextQuestion();
+    }
+    function onSubmit(pid, m) {
+      if (S.phase !== 'collect') return;
+      const cut = (v, n) => Array.from(String(v || '').replace(/\s+/g, ' ').trim()).slice(0, n).join('');
+      const title = cut(m.title, 40);
+      if (!title) delete S.submits[pid];
+      else S.submits[pid] = { title, left: cut(m.left, 12) || '少ない', right: cut(m.right, 12) || '多い' };
+      // 全員が書いたら、残りを短くする
+      const humans = S.players.filter((p) => p.connected && !p.bot);
+      if (humans.length && humans.every((p) => S.submits[p.id])) deadline = Math.min(deadline, Date.now() + 2500);
+      changed();
     }
     function nextQuestion() {
       revealTk++;
@@ -351,12 +383,14 @@
       S.taps = {};
       S.result = null;
       S.finalStep = 0;
+      S.submits = {};
       S.players.forEach((p) => { p.score = 0; p.far = 0; p.voted = 0; p.dsum = 0; p.dn = 0; });
       renderPhase();
       changed();
     }
     function next() {
       if (S.phase === 'lobby') startGame();
+      else if (S.phase === 'collect') beginGame();
       else if (S.phase === 'reveal') {
         if (!S.revealDone) runReveal(true);
         else nextQuestion();
@@ -491,7 +525,7 @@
           '<h3>自分たちのお題</h3><p>1 行に 1 問。「お題|左端のラベル|右端のラベル」の形で書く。書いたお題は必ず出る。</p>' +
           '<textarea id="custom" spellcheck="false" placeholder="部長の機嫌がいいのは何時ごろ？|9:00|18:00&#10;うちの会社の「急ぎ」は何日以内？|当日|1 か月"></textarea>' +
           '<h3>設定</h3><div class="optgrid">' +
-          optNum('n', '問題の数', '問') + optNum('tPredict', '予想の時間', '秒') + optNum('tTap', 'タップの時間', '秒') +
+          optNum('n', '問題の数', '問') + optNum('tPredict', '予想の時間', '秒') + optNum('tTap', 'タップの時間', '秒') + optNum('tCollect', 'お題の募集（0 で募集しない）', '秒') +
           optNum('tolLine', '横棒の許容範囲（中心から）', '%') + optNum('tolBody', '図の許容範囲（半径）', '%') +
           '</div><h3>出すお題の種類</h3><div class="catgrid">' +
           K.CATS.map((c) => '<label><input type="checkbox" id="cat-' + c.key + '"' + (catOn(c.key) ? ' checked' : '') + '><b>' + c.name + '</b><small>' + c.note + '</small></label>').join('') +
@@ -504,13 +538,24 @@
           S.custom = $('#custom').value;
           Object.keys(DEF).forEach((k) => {
             const v = Number($('#opt-' + k).value);
-            if (v > 0) S.settings[k] = v;
+            if (v > 0 || (k === 'tCollect' && v === 0 && $('#opt-' + k).value !== '')) S.settings[k] = v;
           });
           S.cats = {};
           K.CATS.forEach((c) => (S.cats[c.key] = $('#cat-' + c.key).checked));
           $('#opts').hidden = true;
           changed();
         };
+      } else if (S.phase === 'collect') {
+        scr.className = 'collect';
+        scr.innerHTML =
+          '<div class="col-left"><h2 class="col-title">お題を募集中</h2>' +
+          '<p class="col-lead">みんなに聞いてみたいお題を、スマホで書く。<br>書かなければ、そのまま始まる。</p>' +
+          '<div class="col-ex"><b>たとえば</b><span>このメンバーで無人島。何日もつ？<small>1 日 〜 1 年</small></span><span>うちの会社の「急ぎ」は何日以内？<small>当日 〜 1 か月</small></span></div></div>' +
+          '<div class="col-right"><div class="timer"><b id="tnum"></b><i id="tbar"></i></div><ul class="plist" id="plist"></ul>' +
+          '<button class="btn btn-yellow btn-next" id="next">しめきって始める<small>スペースキー</small></button></div>' +
+          '<button class="backbtn" id="back">ロビーに戻る</button>';
+        $('#next').onclick = next;
+        $('#back').onclick = backToLobby;
       } else if (S.phase === 'final' && S.finalStep) {
         // ランキング発表。下の順位から 1 人ずつ出す
         const col = (title, note, key, unit) => {
@@ -548,7 +593,7 @@
         const q = S.q;
         scr.className = 'game phase-' + S.phase + ' q-' + q.type;
         scr.innerHTML =
-          '<header class="qhead"><div class="qno"><div class="qno-n">第<b>' + (S.qIndex + 1) + '</b>問<small>/ ' + S.deck.length + '</small></div><div class="qcat">' + esc(K.catName(q.cat)) + '</div></div>' +
+          '<header class="qhead"><div class="qno"><div class="qno-n">第<b>' + (S.qIndex + 1) + '</b>問<small>/ ' + S.deck.length + '</small></div><div class="qcat">' + esc(q.by ? q.by + 'さんのお題' : K.catName(q.cat)) + '</div></div>' +
           '<h2 class="qtitle' + (Array.from(q.title).length > 30 ? ' xlong' : Array.from(q.title).length > 15 ? ' long' : '') + '"><span>' + esc(q.title) + '</span></h2>' +
           '<div class="qright" id="qright"></div></header>' +
           '<div class="stage" id="stage"></div>' +
@@ -582,11 +627,11 @@
         }
         if (S.phase !== 'reveal') $('#qright').innerHTML = '<div class="timer"><b id="tnum"></b><i id="tbar"></i></div>';
       }
-      K.sfx.bgm(S.phase === 'predict' || S.phase === 'tap');
+      K.sfx.bgm(S.phase === 'predict' || S.phase === 'tap' || S.phase === 'collect');
       renderDynamic();
     }
     function optNum(k, label, unit) {
-      return '<label>' + label + '<span><input id="opt-' + k + '" type="number" min="1" value="' + S.settings[k] + '">' + unit + '</span></label>';
+      return '<label>' + label + '<span><input id="opt-' + k + '" type="number" min="' + (k === 'tCollect' ? 0 : 1) + '" value="' + S.settings[k] + '">' + unit + '</span></label>';
     }
     function progHtml(history, total) {
       let h = '';
@@ -630,7 +675,8 @@
       list.innerHTML = S.players
         .map((p) => {
           let st = '';
-          if (S.phase === 'predict') st = S.votes[p.id] ? '<em class="done">予想した</em>' : '<em>考え中</em>';
+          if (S.phase === 'collect') st = p.bot ? '<em>ボット</em>' : S.submits[p.id] ? '<em class="done">書いた</em>' : '<em>考え中</em>';
+          else if (S.phase === 'predict') st = S.votes[p.id] ? '<em class="done">予想した</em>' : '<em>考え中</em>';
           else if (S.phase === 'tap') st = S.taps[p.id] ? '<em class="done">置いた</em>' : '<em>考え中</em>';
           else if (showRes) {
             const v = player(R.votes[p.id]);
@@ -640,7 +686,7 @@
             esc(Array.from(p.name)[0]) + '</i><b>' + esc(p.name) + '</b>' + st + '<span class="pts">' + shownScore(p) + '</span></li>';
         })
         .join('');
-      $('#prog').innerHTML = progHtml(S.history, S.deck.length);
+      if ($('#prog')) $('#prog').innerHTML = progHtml(S.history, S.deck.length);
     }
 
     // ---------- 公開の演出 ----------
@@ -795,8 +841,8 @@
     // ---------- 時計 ----------
     setInterval(() => {
       const now = Date.now();
-      if (S.phase === 'predict' || S.phase === 'tap') {
-        botTick(now);
+      if (S.phase === 'predict' || S.phase === 'tap' || S.phase === 'collect') {
+        if (S.phase !== 'collect') botTick(now);
         const remain = deadline - now;
         const sec = Math.max(0, Math.ceil(remain / 1000));
         const num = $('#tnum');
@@ -809,7 +855,7 @@
           if (sec <= 3 && sec > 0 && lastTickSec !== -1) K.sfx.tick();
           lastTickSec = sec;
         }
-        if (remain <= 0) S.phase === 'predict' ? toTap() : toReveal();
+        if (remain <= 0) S.phase === 'collect' ? beginGame() : S.phase === 'predict' ? toTap() : toReveal();
       }
     }, 100);
 
@@ -830,6 +876,7 @@
     // 読み込み直したときは、いまの問題の途中から続ける
     if (S.phase === 'predict') setDeadline(S.settings.tPredict);
     else if (S.phase === 'tap') setDeadline(S.settings.tTap);
+    else if (S.phase === 'collect') setDeadline(S.settings.tCollect);
     renderPhase();
     if (S.phase === 'reveal' && S.result) runReveal(true);
   };
