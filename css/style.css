@@ -353,3 +353,54 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- 票数の発表（公開のはじめ） ---------- */
+.voteboard { position: absolute; left: 50%; top: 50%; width: 940px; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); border: 6px solid var(--ink); box-shadow: 14px 14px 0 var(--ink); padding: 26px 36px 32px; z-index: 30; animation: vb-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.voteboard.out { animation: vb-out 0.35s both; }
+@keyframes vb-in { from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } }
+@keyframes vb-out { to { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
+.voteboard h3 { font-family: var(--display); font-weight: 400; font-size: 46px; line-height: 1.2; margin-bottom: 18px; }
+.voteboard ol { list-style: none; display: grid; gap: 8px; }
+.voteboard li { display: flex; align-items: center; gap: 16px; height: 58px; font-size: 34px; font-weight: 900; animation: slot-in 0.4s calc(0.5s + var(--d) * 0.55s) both; }
+.voteboard li i { flex: none; width: 24px; height: 24px; background: var(--c); border: 3px solid var(--ink); transform: rotate(45deg); margin: 0 6px; }
+.voteboard li b { flex: none; width: 300px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.voteboard li em { flex: none; height: 30px; background: var(--ink); }
+.voteboard li span { font-family: var(--display); font-weight: 400; font-size: 40px; }
+.voteboard li span small { font-family: var(--text); font-size: 22px; font-weight: 900; margin-left: 4px; }
+.voteboard li.top { height: 96px; font-size: 54px; background: var(--yellow); padding: 0 10px; margin: 0 -10px; }
+.voteboard li.top span { font-size: 66px; }
+.voteboard li.top em { height: 44px; }
+.telop .vline { display: block; font-size: 22px; font-weight: 700; line-height: 1.35; margin-top: 8px; }
+.telop .vline u { text-decoration: none; background: var(--ink); color: #fff; padding: 0 8px; margin-left: 8px; white-space: nowrap; }
+.telop .vline u.hit { background: var(--green); color: var(--ink); }
+
+/* ---------- 最後のランキング発表 ---------- */
+.rank-title { position: absolute; left: 90px; top: 44px; font-family: var(--display); font-weight: 400; font-size: 96px; line-height: 1.2; color: var(--yellow); text-shadow: 7px 7px 0 var(--ink); }
+.ranks { position: absolute; left: 90px; right: 90px; top: 200px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; align-items: start; }
+.rankcol { background: var(--ink); border-top: 16px solid var(--yellow); padding: 20px 28px 26px; }
+.rankcol h3 { font-family: var(--display); font-weight: 400; font-size: 44px; line-height: 1.25; color: var(--yellow); }
+.rankcol p { font-size: 24px; font-weight: 500; opacity: 0.85; margin: 2px 0 14px; }
+.rankcol ol { list-style: none; display: grid; gap: 6px; }
+.rankcol li { display: flex; align-items: center; gap: 14px; height: 56px; font-size: 32px; font-weight: 900; animation: slot-in 0.45s calc(0.6s + var(--d) * 0.45s) both; }
+.rankcol li .rk { flex: none; width: 46px; text-align: center; font-family: var(--display); font-weight: 400; font-size: 36px; color: var(--yellow); }
+.rankcol li i { flex: none; width: 20px; height: 20px; background: var(--c); border: 2px solid #fff; transform: rotate(45deg); }
+.rankcol li b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rankcol li .v { font-family: var(--display); font-weight: 400; font-size: 38px; }
+.rankcol li .v small { font-family: var(--text); font-size: 20px; font-weight: 700; margin-left: 4px; }
+.rankcol li.top { height: 84px; font-size: 46px; background: var(--yellow); color: var(--ink); padding-right: 14px; }
+.rankcol li.top .rk { color: var(--ink); font-size: 50px; }
+.rankcol li.top i { border-color: var(--ink); }
+.rankcol li.top .v { font-size: 56px; }
+.credit { margin-top: 14px; font-size: 17px; font-weight: 500; opacity: 0.7; }
+
+/* ---------- スマホ：名前の変更 ---------- */
+.ph-me { min-height: 44px; cursor: pointer; }
+.ph-me small { font-size: 12px; font-weight: 500; opacity: 0.75; border: 1px solid rgba(255, 255, 255, 0.6); padding: 3px 7px; margin-left: 4px; }
+.ph-rename { position: absolute; inset: 0; z-index: 40; background: rgba(8, 12, 50, 0.82); display: flex; align-items: flex-start; justify-content: center; padding: calc(70px + env(safe-area-inset-top)) 16px 0; }
+.ph-rename[hidden] { display: none; }
+.ph-rename form { width: 100%; background: var(--blue, #1F3BD8); border: 4px solid var(--ink); padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.ph-rename label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.ph-rename input { height: 60px; font-size: 26px; font-weight: 900; padding: 0 14px; border: 4px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
+.ph-rename input.bad { background: #ffd2cd; }
+.rn-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.rn-btns .btn { min-height: 60px; font-size: 20px; white-space: nowrap; padding: 0 8px; }

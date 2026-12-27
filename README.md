@@ -18,7 +18,9 @@
 - 1 ゲーム 10 問。7 問以上成功でチームの勝ち
 - スマホの画面が消えたり通信が切れたりしても、開き直せば同じ人として自動で戻る
 - TV の画面を読み込み直しても、同じ部屋・同じ問題から続く
-- 音は、TV 側で一度クリックかキーを押すと鳴るようになる
+- 音は、TV 側で一度クリックかキーを押すと鳴るようになる。予想とタップの時間には BGM が流れる（M キーで切る／戻す）
+- スマホの上の「名前を変える」を押すと、参加したあとでも名前を変えられる
+- 公開のはじめに「いちばんズレると思われていたのは」の票数が出る。表彰のあとは「ランキング発表へ」で、集めた票・外れた回数・予想を当てた回数の順位が出る
 - 社内ネタのお題は、ロビーの「お題の追加と設定」に 1 行 1 問で書く
   例：`部長の機嫌がいいのは何時ごろ？|9:00|18:00`
 - 問題の数、制限時間、許容範囲（横棒は中心から ±10%、図は高さの 12% が初期値）、出すお題の分類も同じ画面で変えられる
@@ -75,7 +77,8 @@ Netlify に置くなら、[Netlify Drop](https://app.netlify.com/drop) にこの
 | `js/common.js` | お題の一覧、お題の絵、共通の道具 |
 | `js/host.js` | TV 側（進行・集計・公開の演出） |
 | `js/phone.js` | スマホ側（参加・投票・タップ・再接続） |
-| `js/sfx.js` | 効果音（Web Audio で合成） |
+| `js/sfx.js` | 効果音（Web Audio で合成）と BGM の再生 |
+| `audio/think.mp3` | 考える時間の BGM。別の曲にしたいときは、同じ名前の mp3 に置きかえる |
 | `vendor/` | PeerJS 1.5.5 と QR コード生成（qrcode-generator 1.5.2）。どちらも MIT ライセンス |
 
 ## テスト
@@ -97,3 +100,11 @@ node test/bottest.cjs   # ボット 4 体だけで 3 問を通すテスト
 TV 1 枚とスマホ 4 枚（iPhone 13 の画面サイズ）を開き、ロビー → 3 問 → 表彰まで自動で遊ぶ。途中でスマホ 1 枚と TV を読み込み直し、同じプレイヤーとして戻れることも確かめる。スクリーンショットは `test/shots/` に出る。ブラウザは PC に入っている Edge を使う（Chrome にするなら環境変数 `CHANNEL=chrome`）。`PEER=public` を付けると、本番と同じ PeerJS の公開サーバーで試す。
 
 手で試すときは、URL に `?peerhost=localhost&peerport=9000` を付けるとローカルの PeerJS サーバーにつなぐ。`&n=3&pt=6&tt=6` で問題の数と制限時間（予想・タップ）を短くできる。`&cats=border,seat` のように書くと、出す分類をしぼれる（border / spectrum / person / number / year / seat）。
+
+## 使っている曲
+
+- BGM：「Sneaky Snitch」Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0 License
+  http://creativecommons.org/licenses/by/4.0/
+
+お題の一覧は `node test/make-questions.cjs .` で `QUESTIONS.md` に書き出せる。

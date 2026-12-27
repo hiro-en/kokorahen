@@ -58,7 +58,15 @@ function check(cond, msg) {
       await tv.waitForSelector('.phase-predict, .phase-tap');
     }
     await tv.waitForSelector('.phase-reveal', { timeout: 30000 });
-    await tv.waitForSelector('.ov.done', { timeout: 30000 });
+    if (n === 1) {
+      const bgm = await tv.evaluate(() => window.K.sfx.bgmState());
+      check(bgm.loaded && bgm.playing, 'BGM のファイルを読み込んで再生を始めた');
+      await tv.waitForSelector('#vboard li.top', { timeout: 10000 });
+      await tv.waitForTimeout(3200);
+      await shot('20-tv-bots-voteboard');
+      check(true, '票数の発表が出た');
+    }
+    await tv.waitForSelector('.ov.done', { timeout: 40000 });
     const s = await hostState();
     log('第' + n + '問', s.q.cat, s.q.type, s.q.title, s.result.success ? '成功' : '失敗');
     check(Object.keys(s.result.votes).length === 4, '第' + n + '問：ボット 4 体が予想した');
@@ -70,6 +78,11 @@ function check(cond, msg) {
   await tv.waitForSelector('.final .award', { timeout: 10000 });
   await tv.waitForTimeout(2000);
   await shot('22-tv-bots-final');
+  await tv.keyboard.press('Space');
+  await tv.waitForSelector('.final.rank .rankcol', { timeout: 10000 });
+  await tv.waitForTimeout(4500);
+  await shot('23-tv-bots-rank');
+  check((await tv.locator('.rankcol').count()) === 3, 'ランキング発表が 3 列出た');
   check(errors.length === 0, 'ページのエラーなし' + (errors.length ? '\n' + errors.join('\n') : ''));
   await browser.close();
   server.close();

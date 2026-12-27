@@ -31,7 +31,30 @@
 
     $('#app').innerHTML =
       '<div id="ph"><header class="ph-top"><span class="ph-me" id="phme"></span><span class="ph-room" id="phroom"></span></header>' +
-      '<main id="pv"></main><div class="ph-net" id="pnet" hidden></div></div>';
+      '<main id="pv"></main><div class="ph-net" id="pnet" hidden></div>' +
+      '<div class="ph-rename" id="prn" hidden><form id="rnf" autocomplete="off"><label>新しい名前（8 文字まで）<input id="rnname" maxlength="8" enterkeyhint="done"></label>' +
+      '<div class="rn-btns"><button class="btn btn-line" type="button" id="rncancel">やめる</button><button class="btn btn-yellow" type="submit">変える</button></div></form></div></div>';
+
+    // ---------- 名前の変更（参加したあとでも、いつでも） ----------
+    function openRename() {
+      if (!st) return;
+      $('#rnname').value = name;
+      $('#prn').hidden = false;
+      $('#rnname').focus();
+      $('#rnname').select();
+    }
+    $('#phme').addEventListener('click', openRename);
+    $('#rncancel').addEventListener('click', () => ($('#prn').hidden = true));
+    $('#rnf').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const n = $('#rnname').value.trim();
+      if (!n) return flash($('#rnname'));
+      name = n;
+      localStorage.setItem('kokora.name', name);
+      send({ t: 'rename', name });
+      document.activeElement && document.activeElement.blur();
+      $('#prn').hidden = true;
+    });
 
     // ---------- 参加の入力 ----------
     function showJoin(msg) {
@@ -164,7 +187,7 @@
     // ---------- 画面 ----------
     function render() {
       const me = st.players.find((p) => p.id === pid);
-      $('#phme').innerHTML = me ? '<i style="background:' + me.color + '"></i>' + esc(me.name) : '';
+      $('#phme').innerHTML = me ? '<i style="background:' + me.color + '"></i>' + esc(me.name) + '<small>名前を変える</small>' : '';
       $('#phroom').textContent = '部屋 ' + st.code;
       const key = st.phase + ':' + st.qIndex + ':' + (st.revealDone ? 1 : 0);
       const qKey = st.qIndex + ':' + (st.q ? st.q.title : '');
@@ -207,6 +230,7 @@
               (R.truth ? '<div class="res-row"><span>' + (R.truth.who ? '本人の答え' : '正解') + '</span><b>' + esc(R.truth.label || '') + '</b></div>' : '') +
               '<div class="res-row"><span>あなたの位置</span><b class="' + (d == null ? '' : d <= 1 ? 'ok' : 'ng') + '">' + (R.truth && R.truth.who === pid ? 'あなたが正解' : d == null ? '置かなかった' : d <= 1 ? '範囲内' : '範囲外') + '</b></div>' +
               '<div class="res-row"><span>あなたの予想</span><b class="' + (R.hits.includes(pid) ? 'ok' : '') + '">' + (R.hits.includes(pid) ? '当たり +1' : R.votes[pid] ? 'はずれ' : '予想なし') + '</b></div>' +
+              (R.voteRank && R.voteRank.length ? '<div class="res-row"><span>ズレると思われていた人</span><b>' + R.voteRank.filter((v) => v.n === R.voteRank[0].n).map((v) => esc((st.players.find((p) => p.id === v.id) || {}).name || '?')).join('、') + '（' + R.voteRank[0].n + ' 票）</b></div>' : '') +
               (far.length ? '<p class="res-far">いちばん外れは <b>' + far.map(esc).join('、') + '</b></p>' : '');
           }
         } else if (st.phase === 'final') {
@@ -215,7 +239,7 @@
           pv.innerHTML =
             '<div class="res-team ' + (F.win ? 'ok' : 'ng') + '">' + (F.win ? 'チームの勝ち' : 'チームの負け') + '</div>' +
             '<p class="sub">' + F.succ + ' / ' + F.total + ' 問 成功</p>' +
-            (mine ? '<div class="res-row"><span>予想が当たった数</span><b>' + mine.score + '</b></div><div class="res-row"><span>いちばん遠かった数</span><b>' + mine.far + '</b></div>' : '') +
+            (mine ? '<div class="res-row"><span>予想が当たった数</span><b>' + mine.score + '</b></div><div class="res-row"><span>いちばん遠かった数</span><b>' + mine.far + '</b></div><div class="res-row"><span>ズレると思われた票</span><b>' + (mine.voted || 0) + '</b></div>' : '') +
             F.awards.map((a) => '<div class="res-row award"><span>' + a.title + '</span><b>' + (a.names.length ? a.names.map(esc).join('、') : '該当なし') + '</b></div>').join('');
         }
       }

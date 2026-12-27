@@ -93,7 +93,7 @@ function check(cond, msg) {
     if (opts.reload) {
       await phones[1].reload();
       await phones[1].waitForSelector('.v-tap .pad', { timeout: 20000 });
-      const me = (await phones[1].textContent('#phme')).trim();
+      const me = (await phones[1].textContent('#phme')).replace('名前を変える', '').trim();
       check(me === NAMES[1], 'リロードしたスマホが同じ名前で戻った（' + me + '）');
       check((await phones[1].evaluate(() => localStorage.getItem('kokora.pid'))) === pids[1], 'リロード後もプレイヤー ID が同じ');
     }
@@ -154,8 +154,19 @@ function check(cond, msg) {
   check((await tv.textContent('.final-count b')).trim() === '0', '成功数 0 / 3 が出た');
 
   // もう一度 → ロビーに戻る
+  await tv.click('#torank');
+  await tv.waitForSelector('.final.rank .rankcol');
+  await tv.waitForTimeout(3500);
+  await shot(tv, '16-tv-rank');
   await tv.click('#again');
   await tv.waitForSelector('.lobby');
+  // 参加したあとの名前の変更
+  await phones[1].click('#phme');
+  await phones[1].fill('#rnname', 'あらため');
+  await shot(phones[1], '17-phone-rename');
+  await phones[1].click('#rnf button[type=submit]');
+  await tv.waitForFunction(() => document.querySelector('#slots').textContent.includes('あらため'), null, { timeout: 10000 });
+  check(true, 'スマホで名前を変えると TV に出た');
   check((await tv.textContent('#pcount')).trim() === '4', '「もう一度」で同じ 4 人のままロビーに戻った');
 
   check(errors.length === 0, 'ページのエラーなし' + (errors.length ? '\n' + errors.join('\n') : ''));

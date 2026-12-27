@@ -116,6 +116,7 @@
         seen[pid] = Date.now();
         if (m.t === 'vote') onVote(pid, m.target);
         else if (m.t === 'tap') onTap(pid, m.x, m.y);
+        else if (m.t === 'rename') onRename(pid, m.name);
       });
       c.on('close', () => {
         if (pid && conns[pid] === c) {
@@ -135,6 +136,18 @@
       while (S.players.some((p) => p.id !== selfId && p.name === n)) n = Array.from(base).slice(0, 7).join('') + i++;
       return n;
     }
+    // 参加したあとの名前の変更。主役になっている問題の文も直す
+    function onRename(pid, name) {
+      const p = player(pid);
+      if (!p || !String(name || '').trim()) return;
+      p.name = cleanName(name, pid);
+      if (S.q && S.q.subject === pid && S.deck[S.qIndex]) {
+        S.q.title = S.deck[S.qIndex].title.replace('{name}', p.name);
+        const el = $('.qtitle span');
+        if (el) el.textContent = S.q.title;
+      }
+      changed();
+    }
     function join(pid, name, c) {
       let p = player(pid);
       if (!p) {
@@ -144,7 +157,7 @@
         }
         const used = S.players.map((x) => x.color);
         const color = K.COLORS.find((col) => !used.includes(col)) || K.COLORS[0];
-        p = { id: pid, name: cleanName(name, pid), color, score: 0, far: 0, dsum: 0, dn: 0, connected: true };
+        p = { id: pid, name: cleanName(name, pid), color, score: 0, far: 0, voted: 0, dsum: 0, dn: 0, connected: true };
         S.players.push(p);
         K.sfx.join();
       } else if (name) {
@@ -167,7 +180,7 @@
       const nm = 'ABCDEFGH'.split('').map((c) => c + 'ボット').find((n) => !S.players.some((p) => p.name === n));
       const used = S.players.map((x) => x.color);
       const color = K.COLORS.find((col) => !used.includes(col)) || K.COLORS[0];
-      S.players.push({ id: 'bot-' + Math.random().toString(36).slice(2, 10), name: cleanName(nm, null), color, score: 0, far: 0, dsum: 0, dn: 0, connected: true, bot: true });
+      S.players.push({ id: 'bot-' + Math.random().toString(36).slice(2, 10), name: cleanName(nm, null), color, score: 0, far: 0, voted: 0, dsum: 0, dn: 0, connected: true, bot: true });
       K.sfx.join();
       changed();
     }
@@ -281,7 +294,7 @@
       S.qIndex = -1;
       S.history = [];
       S.subjects = [];
-      S.players.forEach((p) => { p.score = 0; p.far = 0; p.dsum = 0; p.dn = 0; });
+      S.players.forEach((p) => { p.score = 0; p.far = 0; p.voted = 0; p.dsum = 0; p.dn = 0; });
       nextQuestion();
     }
     function nextQuestion() {
@@ -293,6 +306,7 @@
       S.revealDone = false;
       if (S.qIndex >= S.deck.length) {
         S.phase = 'final';
+        S.finalStep = 0;
         S.q = null;
         deadline = 0;
         K.sfx.fanfare();
@@ -320,6 +334,7 @@
       S.history.push(R.success);
       R.far.forEach((id) => { const p = player(id); if (p) p.far++; });
       R.hits.forEach((id) => { const p = player(id); if (p) p.score++; });
+      R.voteRank.forEach((v) => { const p = player(v.id); if (p) p.voted = (p.voted || 0) + v.n; });
       Object.keys(R.dists).forEach((id) => { const p = player(id); if (p) { p.dsum += R.dists[id]; p.dn++; } });
       renderPhase();
       changed();
@@ -335,7 +350,8 @@
       S.votes = {};
       S.taps = {};
       S.result = null;
-      S.players.forEach((p) => { p.score = 0; p.far = 0; p.dsum = 0; p.dn = 0; });
+      S.finalStep = 0;
+      S.players.forEach((p) => { p.score = 0; p.far = 0; p.voted = 0; p.dsum = 0; p.dn = 0; });
       renderPhase();
       changed();
     }
@@ -344,6 +360,11 @@
       else if (S.phase === 'reveal') {
         if (!S.revealDone) runReveal(true);
         else nextQuestion();
+      } else if (S.phase === 'final' && !S.finalStep) {
+        S.finalStep = 1;
+        K.sfx.fanfare();
+        renderPhase();
+        changed();
       }
     }
 
@@ -373,6 +394,10 @@
       const t = tol();
       const pts = S.players.filter((p) => S.taps[p.id]).map((p) => ({ id: p.id, x: S.taps[p.id].x, y: S.taps[p.id].y }));
       const R = { type: q.type, tol: t, empty: !pts.length, success: false, center: null, far: [], hits: [], dists: {}, out: [], order: [], votes: Object.assign({}, S.votes), taps: {}, label: null };
+      // だれが何票集めたか（多い順）
+      const cnt = {};
+      Object.keys(S.votes).forEach((k) => { const tgt = S.votes[k]; if (player(k) && player(tgt)) cnt[tgt] = (cnt[tgt] || 0) + 1; });
+      R.voteRank = S.players.filter((p) => cnt[p.id]).map((p) => ({ id: p.id, n: cnt[p.id] })).sort((a, b) => b.n - a.n);
       if (!pts.length) return R;
       pts.forEach((p) => (R.taps[p.id] = { x: p.x, y: p.y }));
       const d = {};
@@ -435,7 +460,7 @@
           { title: 'ズレ王', note: 'いちばん遠かった回数が最多', names: a2 ? a2.names : [], detail: a2 ? a2.top + ' 回' : '' },
           { title: 'ど真ん中賞', note: '中心にいちばん近かった', names: a3 ? a3.names : [], detail: '' },
         ],
-        table: S.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, far: p.far })),
+        table: S.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, far: p.far, voted: p.voted || 0 })),
       };
     }
 
@@ -460,7 +485,8 @@
           '<ol class="slots" id="slots"></ol>' +
           '<div class="lobby-actions"><button class="btn btn-yellow" id="start">はじめる</button>' +
           '<button class="btn btn-line" id="optbtn">お題の追加と設定</button></div>' +
-          '<p class="keyhint"><span id="starthint"></span><button class="botbtn" id="addbot">ボットを足す<small>1 人で試すとき用</small></button></p></div>' +
+          '<p class="keyhint"><span id="starthint"></span><button class="botbtn" id="addbot">ボットを足す<small>1 人で試すとき用</small></button></p>' +
+          '<p class="credit">BGM「Sneaky Snitch」Kevin MacLeod (incompetech.com) CC BY 4.0　M キーで BGM を切る</p></div>' +
           '<div class="opts" id="opts" hidden><div class="opts-in">' +
           '<h3>自分たちのお題</h3><p>1 行に 1 問。「お題|左端のラベル|右端のラベル」の形で書く。書いたお題は必ず出る。</p>' +
           '<textarea id="custom" spellcheck="false" placeholder="部長の機嫌がいいのは何時ごろ？|9:00|18:00&#10;うちの会社の「急ぎ」は何日以内？|当日|1 か月"></textarea>' +
@@ -485,6 +511,24 @@
           $('#opts').hidden = true;
           changed();
         };
+      } else if (S.phase === 'final' && S.finalStep) {
+        // ランキング発表。下の順位から 1 人ずつ出す
+        const col = (title, note, key, unit) => {
+          const rows = S.players.map((p) => ({ p, v: p[key] || 0 })).sort((a, b) => b.v - a.v);
+          let rk = 0;
+          rows.forEach((r, i) => { if (i === 0 || r.v !== rows[i - 1].v) rk = i + 1; r.rk = rk; });
+          return '<div class="rankcol"><h3>' + title + '</h3><p>' + note + '</p><ol>' +
+            rows.map((r, i) => '<li class="' + (r.rk === 1 && r.v > 0 ? 'top' : '') + '" style="--c:' + r.p.color + ';--d:' + (rows.length - 1 - i) + '"><span class="rk">' + r.rk + '</span><i></i><b>' + esc(r.p.name) + '</b><span class="v">' + r.v + '<small>' + unit + '</small></span></li>').join('') +
+            '</ol></div>';
+        };
+        scr.className = 'final rank';
+        scr.innerHTML =
+          '<h2 class="rank-title">ランキング発表</h2><div class="ranks">' +
+          col('ズレると思われた人', '集めた票の合計', 'voted', '票') +
+          col('本当にズレた人', 'いちばん外れになった回数', 'far', '回') +
+          col('予言者', 'ズレる人を当てた回数', 'score', '回') +
+          '</div><div class="final-foot"><button class="btn btn-yellow" id="again">ロビーに戻る<small>メンバーはそのまま</small></button></div>';
+        $('#again').onclick = backToLobby;
       } else if (S.phase === 'final') {
         const F = finalData();
         scr.className = 'final';
@@ -498,8 +542,8 @@
             (a.names.length ? a.names.map((n) => '<span>' + esc(n) + '</span>').join('<i>と</i>') : '該当なし') + '</div><div class="award-note">' + a.note + (a.detail ? '（' + a.detail + '）' : '') + '</div></div>'
           ).join('') +
           '</div>' +
-          '<div class="final-foot"><button class="btn btn-yellow" id="again">ロビーに戻る<small>メンバーはそのまま</small></button></div>';
-        $('#again').onclick = backToLobby;
+          '<div class="final-foot"><button class="btn btn-yellow" id="torank">ランキング発表へ<small>スペースキー</small></button></div>';
+        $('#torank').onclick = next;
       } else {
         const q = S.q;
         scr.className = 'game phase-' + S.phase + ' q-' + q.type;
@@ -538,6 +582,7 @@
         }
         if (S.phase !== 'reveal') $('#qright').innerHTML = '<div class="timer"><b id="tnum"></b><i id="tbar"></i></div>';
       }
+      K.sfx.bgm(S.phase === 'predict' || S.phase === 'tap');
       renderDynamic();
     }
     function optNum(k, label, unit) {
@@ -691,6 +736,15 @@
       ov.innerHTML = html;
       ov.className = 'ov' + (instant ? ' noanim' : '');
 
+      // 票数の発表。少ない人から出して、最後に 1 位
+      const VR = R.voteRank || [];
+      const topN = VR.length ? VR[0].n : 0;
+      const topIds = VR.filter((v) => v.n === topN).map((v) => v.id);
+      const vname = (id) => esc((player(id) || { name: '?' }).name);
+      const boardHtml = '<div class="voteboard" id="vboard"><h3>いちばんズレると思われていたのは</h3><ol>' +
+        VR.map((v, i) => '<li class="' + (v.n === topN ? 'top' : '') + '" style="--c:' + (player(v.id) || {}).color + ';--d:' + (VR.length - 1 - i) + '"><i></i><b>' + vname(v.id) + '</b><em style="width:' + Math.round((v.n / topN) * 300) + 'px"></em><span>' + v.n + '<small>票</small></span></li>').join('') +
+        '</ol></div>';
+
       const showPin = (i) => ov.querySelectorAll('[data-i="' + i + '"]').forEach((el) => el.classList.add('in'));
       const showTol = () => ov.classList.add('show-tol');
       const showStamp = () => {
@@ -705,7 +759,8 @@
           ov.classList.add('show-spot');
           const names = farPts.map((a) => esc(a.p.name)).join('<i>と</i>');
           $('#revpanel').className = 'telop far';
-          $('#revpanel').innerHTML = '<b>いちばん外れ</b><span class="exname">' + names + '</span>';
+          $('#revpanel').innerHTML = '<b>いちばん外れ</b><span class="exname">' + names + '</span>' +
+            (VR.length ? '<small class="vline">予想の 1 位は ' + topIds.map(vname).join('、') + '（' + topN + ' 票）<u class="' + (topIds.some((id) => R.far.includes(id)) ? 'hit' : '') + '">' + (topIds.some((id) => R.far.includes(id)) ? '的中' : 'はずれ') + '</u></small>' : '');
         } else {
           $('#revpanel').innerHTML = '<b>結果発表</b><span>' + (R.empty ? 'だれも置かなかった' : '全員ぴったり同じ場所') + '</span>';
         }
@@ -720,6 +775,14 @@
         return;
       }
       let t = 700;
+      if (VR.length) {
+        at(300, () => { ov.insertAdjacentHTML('beforeend', boardHtml); });
+        VR.forEach((v, i) => at(300 + 500 + (VR.length - 1 - i) * 550, () => (i === 0 ? K.sfx.spot() : K.sfx.drop(VR.length - i))));
+        const hold = 300 + 500 + (VR.length - 1) * 550 + 2600;
+        at(hold, () => { const b = $('#vboard'); if (b) b.classList.add('out'); });
+        at(hold + 400, () => { const b = $('#vboard'); if (b) b.remove(); });
+        t = hold + 700;
+      }
       pts.forEach((_, i) => { at(t, () => { showPin(i); K.sfx.drop(i); }); t += 680; });
       t += 500;
       at(t, () => { showTol(); K.sfx.ring(); });
@@ -758,6 +821,8 @@
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         if (!$('#opts') || $('#opts').hidden) next();
+      } else if (e.code === 'KeyM') {
+        K.sfx.bgmToggle();
       }
     });
     addEventListener('beforeunload', () => { try { peer && peer.destroy(); } catch (e) {} });

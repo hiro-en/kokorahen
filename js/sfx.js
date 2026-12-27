@@ -1,4 +1,4 @@
-// 効果音（Web Audio で作る。音声ファイルは使わない）
+// 効果音（Web Audio で作る）と、考える時間の BGM（audio/think.mp3。なければ鳴らないだけ）
 (function () {
   const K = window.K;
   let ctx = null;
@@ -19,12 +19,43 @@
     o.stop(t0 + dur + 0.05);
   }
 
+  // ---- BGM ----
+  let bgmBuf = null, bgmGain = null, bgmSrc = null, bgmWant = false, bgmOff = false, bgmLoading = false;
+  function bgmLoad() {
+    if (bgmBuf || bgmLoading || !ctx) return;
+    bgmLoading = true;
+    fetch('audio/think.mp3')
+      .then((r) => { if (!r.ok) throw new Error('no bgm'); return r.arrayBuffer(); })
+      .then((b) => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng)))
+      .then((buf) => { bgmBuf = buf; bgmApply(); })
+      .catch(() => {});
+  }
+  function bgmApply() {
+    if (!ctx || !bgmBuf) return;
+    const on = bgmWant && !bgmOff;
+    if (on && !bgmSrc) {
+      bgmSrc = ctx.createBufferSource();
+      bgmSrc.buffer = bgmBuf;
+      bgmSrc.loop = true;
+      bgmGain = ctx.createGain();
+      bgmGain.gain.value = 0;
+      bgmSrc.connect(bgmGain).connect(ctx.destination);
+      bgmSrc.start();
+    }
+    // 止めるときは音量だけ下げる（曲は裏で進むので、毎回ちがう場所から聞こえる）
+    if (bgmGain) bgmGain.gain.setTargetAtTime(on ? 0.34 : 0, ctx.currentTime, on ? 0.15 : 0.3);
+  }
+
   K.sfx = {
+    bgm(on) { bgmWant = !!on; bgmLoad(); bgmApply(); },
+    bgmState() { return { loaded: !!bgmBuf, playing: !!bgmSrc, on: bgmWant && !bgmOff }; },
+    bgmToggle() { bgmOff = !bgmOff; bgmApply(); return !bgmOff; },
     // ブラウザは、クリックなどの操作のあとでないと音を出せない
     enable() {
       try {
         if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
         if (ctx.state === 'suspended') ctx.resume();
+        bgmLoad();
       } catch (e) {}
     },
     join() { tone(660, 0.12, 'triangle', 0.18); tone(990, 0.16, 'triangle', 0.18, 0.09); },
