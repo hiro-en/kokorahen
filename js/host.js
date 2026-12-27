@@ -58,6 +58,24 @@
     addEventListener('resize', fit);
     fit();
 
+    // 全画面（F キーでも切りかえられる）
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    function toggleFs() {
+      const d = document.documentElement;
+      try {
+        if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+      } catch (e) {}
+    }
+    function fsLabel() {
+      const b = $('#fsbtn');
+      if (!b) return;
+      b.hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      b.innerHTML = (fsEl() ? '全画面をやめる' : '全画面にする') + '<small>F キー</small>';
+    }
+    document.addEventListener('fullscreenchange', () => { fsLabel(); fit(); });
+    document.addEventListener('webkitfullscreenchange', () => { fsLabel(); fit(); });
+
     const player = (id) => S.players.find((p) => p.id === id);
     // 公開の演出が終わるまでは、今回の +1 を点数に見せない（結果が先に分かってしまうため）
     const shownScore = (p) => p.score - (S.phase === 'reveal' && !S.revealDone && S.result && S.result.hits.includes(p.id) ? 1 : 0);
@@ -508,7 +526,7 @@
         qr.make();
         scr.className = 'lobby';
         scr.innerHTML =
-          '<div class="lobby-left">' +
+          '<button class="botbtn" id="fsbtn" hidden></button><div class="lobby-left">' +
           '<h1 class="logo"><span>ここらへん</span><span>地図</span></h1>' +
           '<p class="lobby-lead">スマホのカメラで読み取って参加</p>' +
           '<div class="joinbox"><div class="qr">' + qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }) + '</div>' +
@@ -520,7 +538,7 @@
           '<div class="lobby-actions"><button class="btn btn-yellow" id="start">はじめる</button>' +
           '<button class="btn btn-line" id="optbtn">お題の追加と設定</button></div>' +
           '<p class="keyhint"><span id="starthint"></span><button class="botbtn" id="addbot">ボットを足す<small>1 人で試すとき用</small></button></p>' +
-          '<p class="credit">BGM「Sneaky Snitch」Kevin MacLeod (incompetech.com) CC BY 4.0　M キーで BGM を切る</p></div>' +
+          '<p class="credit">BGM「Sneaky Snitch」Kevin MacLeod (incompetech.com) CC BY 4.0　M キーで切る</p></div>' +
           '<div class="opts" id="opts" hidden><div class="opts-in">' +
           '<h3>自分たちのお題</h3><p>1 行に 1 問。「お題|左端のラベル|右端のラベル」の形で書く。書いたお題は必ず出る。</p>' +
           '<textarea id="custom" spellcheck="false" placeholder="部長の機嫌がいいのは何時ごろ？|9:00|18:00&#10;うちの会社の「急ぎ」は何日以内？|当日|1 か月"></textarea>' +
@@ -533,6 +551,8 @@
         $('#custom').value = S.custom || '';
         $('#start').onclick = next;
         $('#addbot').onclick = addBot;
+        $('#fsbtn').onclick = toggleFs;
+        fsLabel();
         $('#optbtn').onclick = () => ($('#opts').hidden = false);
         $('#optclose').onclick = () => {
           S.custom = $('#custom').value;
@@ -867,6 +887,8 @@
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         if (!$('#opts') || $('#opts').hidden) next();
+      } else if (e.code === 'KeyF') {
+        toggleFs();
       } else if (e.code === 'KeyM') {
         K.sfx.bgmToggle();
       }

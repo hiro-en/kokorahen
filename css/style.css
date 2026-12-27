@@ -391,7 +391,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .rankcol li.top .rk { color: var(--ink); font-size: 50px; }
 .rankcol li.top i { border-color: var(--ink); }
 .rankcol li.top .v { font-size: 56px; }
-.credit { margin-top: 14px; font-size: 17px; font-weight: 500; opacity: 0.7; }
+.credit { margin-top: 10px; font-size: 16px; white-space: nowrap; font-weight: 500; opacity: 0.7; }
 
 /* ---------- スマホ：名前の変更 ---------- */
 .ph-me { min-height: 44px; cursor: pointer; }
@@ -422,3 +422,5 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .cform .bad { background: #ffd2cd; }
 .cform .c2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cform .btn { min-height: 64px; font-size: 24px; }
+#fsbtn { position: absolute; right: 90px; top: 34px; z-index: 5; white-space: nowrap; min-height: 48px; }
+#fsbtn[hidden] { display: none; }

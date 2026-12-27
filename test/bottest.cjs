@@ -38,6 +38,10 @@ function check(cond, msg) {
   await tv.goto(`${BASE}?${Q}`);
   await tv.click('#mk');
   await tv.waitForSelector('#addbot');
+  await tv.click('#fsbtn');
+  await tv.waitForTimeout(500);
+  const fsOk = await tv.evaluate(() => !!document.fullscreenElement && document.querySelector('#fsbtn').textContent.includes('やめる'));
+  await shot('19b-tv-lobby-fullscreen');
   for (let i = 0; i < 4; i++) await tv.click('#addbot');
   check((await tv.textContent('#pcount')).trim() === '4', 'ボットを 4 体足せた');
   check((await tv.locator('.slots li.bot').count()) === 4, 'ロビーにボットの印が出た');
@@ -59,6 +63,7 @@ function check(cond, msg) {
     }
     await tv.waitForSelector('.phase-reveal', { timeout: 30000 });
     if (n === 1) {
+      check(fsOk, '全画面ボタンで全画面になった');
       const bgm = await tv.evaluate(() => window.K.sfx.bgmState());
       check(bgm.loaded && bgm.playing, 'BGM のファイルを読み込んで再生を始めた');
       await tv.waitForSelector('#vboard li.top', { timeout: 10000 });
